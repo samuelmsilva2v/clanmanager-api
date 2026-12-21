@@ -179,6 +179,20 @@ class ColetaTest {
 	}
 
 	@Test
+	void mudancasELigaRespondemComOQueFoiColetado() throws Exception {
+		mvc.perform(get("/api/liga")).andExpect(jsonPath("$.temporadas").isEmpty());
+		responder(GRUPO, "#CLA", "{'season':'2027-01','rounds':[{'warTags':['#W1']}]}");
+		responder(GUERRA_CWL, "#W1", guerra("inWar", "", "#CLA", "#X"));
+		service.coletar();
+		membros(membro("#A", "Ana", "leader"), membro("#B", "Beto", "admin"));
+		service.coletar();
+		mvc.perform(get("/api/mudancas")).andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].tipo").value("PROMOVIDO")).andExpect(jsonPath("$[0].conta.nome").value("Beto"))
+				.andExpect(jsonPath("$[0].de").value("member")).andExpect(jsonPath("$[0].para").value("admin"));
+		mvc.perform(get("/api/liga")).andExpect(jsonPath("$.temporadas[0].dia").value(1));
+	}
+
+	@Test
 	void falhaNaGuerraNaoImpedeARaideEApareceNaSituacao() throws Exception {
 		when(clash.buscar(GUERRA, "#CLA")).thenThrow(new ClashApiException("fora do ar"));
 		responder(RAIDES, "#CLA", raide(""));

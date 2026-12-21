@@ -45,9 +45,7 @@ public class AvaliacaoDoMes {
 		this.regras = regras;
 		this.guerras = guerras.stream().map(g -> {
 			DadosDaGuerra lados = DadosDaGuerra.de(g);
-			// A CWL não traz "attacksPerMember": é um ataque por dia.
-			return new GuerraDoMes(lados, Math.max(1, lados.dados().path("attacksPerMember").asInt()),
-					g.getEstado().equals("warEnded"));
+			return new GuerraDoMes(lados, lados.ataquesPorConta(), g.getEstado().equals("warEnded"));
 		}).toList();
 		this.raides = raides;
 		this.jogos = jogos.edicoes().stream().filter(e -> e.mes().equals(mes)).findFirst().orElse(null);

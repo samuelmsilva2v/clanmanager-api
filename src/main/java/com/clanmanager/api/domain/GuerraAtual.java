@@ -4,6 +4,7 @@ import com.clanmanager.api.model.Conta;
 import com.clanmanager.api.model.Guerra;
 import com.clanmanager.api.model.Pessoa;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.MissingNode;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -33,7 +34,7 @@ public record GuerraAtual(Estado estado, boolean parcial, Instant inicio, Instan
 
 	public static GuerraAtual de(Guerra guerra, List<Conta> contas, List<Pessoa> pessoas, Clock relogio) {
 		DadosDaGuerra lados = DadosDaGuerra.de(guerra);
-		int ataquesPorConta = lados.dados().path("attacksPerMember").asInt();
+		int ataquesPorConta = lados.ataquesPorConta();
 		Instant agora = Instant.now(relogio);
 		boolean finalizada = guerra.getEstado().equals("warEnded");
 		boolean passou = !agora.isBefore(guerra.getFim());
@@ -51,7 +52,7 @@ public record GuerraAtual(Estado estado, boolean parcial, Instant inicio, Instan
 			String nome = membro.path("name").asString();
 			Pessoa dono = donos.get(tag);
 			for (JsonNode a : membro.path("attacks")) {
-				JsonNode alvo = alvos.get(a.path("defenderTag").asString());
+				JsonNode alvo = alvos.getOrDefault(a.path("defenderTag").asString(), MissingNode.getInstance());
 				ataques.add(new Ataque(a.path("order").asInt(), nome, dono == null ? null : dono.getNome(),
 						alvo.path("mapPosition").asInt(), alvo.path("name").asString(), alvo.path("townhallLevel").asInt(),
 						a.path("stars").asInt(), a.path("destructionPercentage").asInt()));

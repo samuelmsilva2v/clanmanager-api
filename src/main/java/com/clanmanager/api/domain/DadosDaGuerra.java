@@ -13,4 +13,9 @@ record DadosDaGuerra(JsonNode dados, JsonNode nos, JsonNode eles) {
 		return new DadosDaGuerra(dados, dados.path(somosClan ? "clan" : "opponent"),
 				dados.path(somosClan ? "opponent" : "clan"));
 	}
+
+	/** A CWL não traz "attacksPerMember": é um ataque por dia. */
+	int ataquesPorConta() {
+		return Math.max(1, dados.path("attacksPerMember").asInt());
+	}
 }
