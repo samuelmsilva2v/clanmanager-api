@@ -132,6 +132,17 @@ class ColetaTest {
 	}
 
 	@Test
+	void telaDaGuerraFicaVaziaAteHaverUmaEIgnoraACwl() throws Exception {
+		responder(GRUPO, "#CLA", "{'season':'2027-01','rounds':[{'warTags':['#W1']}]}");
+		responder(GUERRA_CWL, "#W1", guerra("inWar", "", "#CLA", "#X"));
+		service.coletar();
+		mvc.perform(get("/api/guerra")).andExpect(status().isNoContent());
+		responder(GUERRA, "#CLA", guerra("warEnded", "'attacksPerMember':2,", "#CLA", "#X"));
+		service.coletar();
+		mvc.perform(get("/api/guerra")).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("ENCERRADA"));
+	}
+
+	@Test
 	void cwlGuardaTodasAsGuerrasENaoBuscaDeNovoAsEncerradas() {
 		responder(GRUPO, "#CLA", "{'season':'2027-01','rounds':[{'warTags':['#W1','#W2']},{'warTags':['#0']}]}");
 		responder(GUERRA_CWL, "#W1", guerra("warEnded", "", "#X", "#CLA"));

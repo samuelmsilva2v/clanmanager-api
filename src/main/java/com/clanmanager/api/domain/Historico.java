@@ -74,19 +74,17 @@ public record Historico(List<NaGuerra> guerras, List<NaLiga> liga, List<NaRaide>
 			if (guerra.getEstado().equals("preparation")) {
 				continue;
 			}
-			JsonNode dados = ler(guerra.getDados());
-			boolean somosClan = guerra.getClaTag().equals(dados.path("clan").path("tag").asString());
-			JsonNode nos = dados.path(somosClan ? "clan" : "opponent");
-			String adversario = dados.path(somosClan ? "opponent" : "clan").path("name").asString("");
+			DadosDaGuerra lados = DadosDaGuerra.de(guerra);
+			String adversario = lados.eles().path("name").asString("");
 			for (Conta conta : contas) {
-				JsonNode membro = buscar(nos.path("members"), conta.getTag());
+				JsonNode membro = buscar(lados.nos().path("members"), conta.getTag());
 				if (membro == null) {
 					continue;
 				}
 				Desempenho d = Desempenho.de(membro.path("attacks"));
 				if (guerra.getTemporada() == null) {
 					naGuerra.add(new NaGuerra(conta.getNome(), adversario, guerra.getFim(),
-							guerra.getEstado().equals("warEnded"), d.ataques(), dados.path("attacksPerMember").asInt(),
+							guerra.getEstado().equals("warEnded"), d.ataques(), lados.dados().path("attacksPerMember").asInt(),
 							d.estrelas(), d.media()));
 				}
 				else {
@@ -103,7 +101,7 @@ public record Historico(List<NaGuerra> guerras, List<NaLiga> liga, List<NaRaide>
 
 		List<NaRaide> naRaide = new ArrayList<>();
 		for (Raide raide : raides) {
-			JsonNode membros = ler(raide.getDados()).path("members");
+			JsonNode membros = JsonMapper.shared().readTree(raide.getDados()).path("members");
 			for (Conta conta : contas) {
 				JsonNode membro = buscar(membros, conta.getTag());
 				if (membro != null) {
@@ -157,9 +155,5 @@ public record Historico(List<NaGuerra> guerras, List<NaLiga> liga, List<NaRaide>
 			}
 		}
 		return null;
-	}
-
-	private static JsonNode ler(String dados) {
-		return JsonMapper.shared().readTree(dados);
 	}
 }

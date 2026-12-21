@@ -173,9 +173,7 @@ public class PessoaService {
 	private PessoaResponse responder(Pessoa pessoa, List<Conta> dela) {
 		List<Conta> noCla = dela.stream().filter(Conta::isNoCla).toList();
 		boolean saiu = noCla.isEmpty() && !dela.isEmpty();
-		LocalDate ausenteAte = pessoa.getAusenteAte() != null && !pessoa.getAusenteAte().isBefore(LocalDate.now(relogio))
-				? pessoa.getAusenteAte()
-				: null;
+		LocalDate ausenteAte = pessoa.ausenteAte(LocalDate.now(relogio));
 		Situacao situacao = saiu ? Situacao.EX_MEMBRO : ausenteAte != null ? Situacao.AUSENTE : Situacao.ATIVO;
 		return new PessoaResponse(pessoa.getId(), pessoa.getNome(), pessoa.getWhatsapp(), situacao, ausenteAte,
 				noCla.stream().map(Conta::getCargo).max(Comparator.comparing(MembrosService.CARGOS::indexOf)).orElse(null),

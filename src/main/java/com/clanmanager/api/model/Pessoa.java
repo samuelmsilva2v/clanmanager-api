@@ -37,4 +37,9 @@ public class Pessoa {
 	private AceitaDeVolta aceitaDeVolta;
 
 	private String contaPrincipal;
+
+	/** Nulo quando não há ausência avisada ou ela já terminou. */
+	public LocalDate ausenteAte(LocalDate hoje) {
+		return ausenteAte != null && !ausenteAte.isBefore(hoje) ? ausenteAte : null;
+	}
 }
