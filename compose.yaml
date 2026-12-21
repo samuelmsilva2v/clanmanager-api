@@ -1,0 +1,60 @@
+name: clanmanager
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: clanmanager
+      POSTGRES_USER: clanmanager
+      # Sem porta publicada: o banco so e acessivel pelos containers deste projeto.
+      POSTGRES_PASSWORD: clanmanager
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'clanmanager']
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/clanmanager
+      SPRING_DATASOURCE_USERNAME: clanmanager
+      SPRING_DATASOURCE_PASSWORD: clanmanager
+      CLANMANAGER_CLASH_TOKEN: ${COC_TOKEN:?preencha COC_TOKEN no .env}
+      CLANMANAGER_CLASH_CLA: ${COC_CLAN_TAG:?preencha COC_CLAN_TAG no .env}
+      # Datas (ausencia, meses) no fuso de quem usa.
+      TZ: America/Sao_Paulo
+    # So neste computador: o app nao tem login. A 8091 serve ao front em desenvolvimento.
+    ports:
+      - '127.0.0.1:8091:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build: ../clanmanager-web
+    ports:
+      - '127.0.0.1:8090:80'
+    depends_on:
+      - api
+
+  backup:
+    image: postgres:17
+    init: true
+    entrypoint: ['sh', '/backup.sh']
+    environment:
+      TZ: America/Sao_Paulo
+      PGHOST: postgres
+      PGDATABASE: clanmanager
+      PGUSER: clanmanager
+      PGPASSWORD: clanmanager
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
