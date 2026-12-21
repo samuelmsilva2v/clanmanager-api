@@ -2,7 +2,6 @@ package com.clanmanager.api.domain;
 
 import com.clanmanager.api.domain.GuerraAtual.Ataque;
 import com.clanmanager.api.domain.GuerraAtual.Estado;
-import com.clanmanager.api.domain.GuerraAtual.Pendente;
 import com.clanmanager.api.model.Conta;
 import com.clanmanager.api.model.Guerra;
 import com.clanmanager.api.model.Pessoa;

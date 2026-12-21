@@ -11,4 +11,6 @@ public interface RaideRepository extends JpaRepository<Raide, String> {
 	boolean existsByFimAfter(Instant instante);
 
 	List<Raide> findByComMembrosTrueOrderByInicioDesc();
+
+	List<Raide> findByClaTagOrderByInicioDesc(String claTag);
 }

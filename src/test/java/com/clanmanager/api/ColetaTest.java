@@ -166,6 +166,19 @@ class ColetaTest {
 	}
 
 	@Test
+	void capitalEJogosRespondemComOQueFoiColetado() throws Exception {
+		mvc.perform(get("/api/capital")).andExpect(status().isNoContent());
+		mvc.perform(get("/api/jogos")).andExpect(status().isOk()).andExpect(jsonPath("$.edicoes").isEmpty());
+		responder(RAIDES, "#CLA", raide("'members':[{'tag':'#A','name':'Ana','attacks':6}],"));
+		service.coletar();
+		responder("/players/{tag}", "#A", perfil(100, 5500));
+		service.coletar();
+		mvc.perform(get("/api/capital")).andExpect(jsonPath("$.raides[0].participantes[0].conta").value("Ana"));
+		assertThat(retratos.totaisDosJogos()).extracting(v -> v.contaTag(), v -> v.total())
+				.containsExactlyInAnyOrder(tuple("#A", 4000L), tuple("#A", 5500L), tuple("#B", 0L));
+	}
+
+	@Test
 	void falhaNaGuerraNaoImpedeARaideEApareceNaSituacao() throws Exception {
 		when(clash.buscar(GUERRA, "#CLA")).thenThrow(new ClashApiException("fora do ar"));
 		responder(RAIDES, "#CLA", raide(""));

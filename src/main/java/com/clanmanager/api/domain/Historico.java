@@ -7,11 +7,9 @@ import com.clanmanager.api.model.Retrato;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -27,9 +25,6 @@ public record Historico(List<NaGuerra> guerras, List<NaLiga> liga, List<NaRaide>
 
 	/** Ataques por fim de semana, sem contar o bônus que o jogador ganha ao terminar um distrito. */
 	static final int ATAQUES_DA_RAIDE = 5;
-
-	// Os Jogos do Clã começam no dia 22 às 8h UTC. Recuando isso, um ponto visto até o dia 22 seguinte cai no mês certo.
-	private static final Duration INICIO_DOS_JOGOS = Duration.ofDays(21).plusHours(8);
 
 	/** "encerrada" falso com o fim no passado = o app estava desligado no fim, e os dados são parciais. */
 	public record NaGuerra(String conta, String adversario, Instant fim, boolean encerrada, int ataques, int limite,
@@ -120,8 +115,7 @@ public record Historico(List<NaGuerra> guerras, List<NaLiga> liga, List<NaRaide>
 		List<NoMes> doacoes = new ArrayList<>();
 		for (Conta conta : contas) {
 			List<Retrato> retratos = retratosDaConta.apply(conta.getTag());
-			jogos.addAll(porMes(conta, retratos, Retrato::getJogosTotal,
-					i -> YearMonth.from(i.minus(INICIO_DOS_JOGOS).atZone(ZoneOffset.UTC))));
+			jogos.addAll(porMes(conta, retratos, Retrato::getJogosTotal, JogosDoCla::edicaoEm));
 			doacoes.addAll(porMes(conta, retratos, Retrato::getDoacoesTotal, i -> YearMonth.from(i.atZone(fuso))));
 		}
 		Comparator<NoMes> recentes = Comparator.comparing(NoMes::mes).reversed();
@@ -143,12 +137,13 @@ public record Historico(List<NaGuerra> guerras, List<NaLiga> liga, List<NaRaide>
 		return soma.entrySet().stream().map(e -> new NoMes(conta.getNome(), e.getKey(), e.getValue())).toList();
 	}
 
-	private static boolean estavaNoCla(Conta conta, Raide raide) {
+	/** A raide inteira, pelo que a coleta viu. */
+	static boolean estavaNoCla(Conta conta, Raide raide) {
 		return conta.getEntrouEm() != null && conta.getEntrouEm().isBefore(raide.getInicio())
 				&& (conta.isNoCla() || conta.getSaiuEm().isAfter(raide.getFim()));
 	}
 
-	private static JsonNode buscar(JsonNode membros, String tag) {
+	static JsonNode buscar(JsonNode membros, String tag) {
 		for (JsonNode membro : membros) {
 			if (tag.equals(membro.path("tag").asString())) {
 				return membro;
