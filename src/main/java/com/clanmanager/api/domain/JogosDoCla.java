@@ -21,14 +21,9 @@ import java.util.stream.Collectors;
  */
 public record JogosDoCla(int minimo, Instant proximoInicio, List<Edicao> edicoes) {
 
-	static final int MINIMO = 4000;
-
 	// Do dia 22 ao 28, às 8h UTC.
 	private static final Duration ATE_O_INICIO = Duration.ofDays(21).plusHours(8);
 	private static final Duration DURACAO = Duration.ofDays(6);
-
-	public record Visto(String contaTag, Instant em, long total) {
-	}
 
 	/** "exigidas" e "cumpriram" não contam contas secundárias, para as quais o mínimo é só informativo. */
 	public record Edicao(YearMonth mes, Instant inicio, Instant fim, long total, long exigidas, long cumpriram,
@@ -45,12 +40,13 @@ public record JogosDoCla(int minimo, Instant proximoInicio, List<Edicao> edicoes
 		return YearMonth.from(instante.minus(ATE_O_INICIO).atZone(ZoneOffset.UTC));
 	}
 
-	private static Instant inicio(YearMonth mes) {
+	static Instant inicio(YearMonth mes) {
 		return mes.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant().plus(ATE_O_INICIO);
 	}
 
 	/** Espera "vistos" em ordem de tempo. */
-	public static JogosDoCla de(List<Visto> vistos, List<Conta> contas, List<Pessoa> pessoas, Clock relogio) {
+	public static JogosDoCla de(List<Visto> vistos, List<Conta> contas, List<Pessoa> pessoas, int minimo,
+			Clock relogio) {
 		Instant agora = Instant.now(relogio);
 		YearMonth atual = edicaoEm(agora);
 		Map<String, Pessoa> donos = Pendente.donos(contas, pessoas);
@@ -59,13 +55,13 @@ public record JogosDoCla(int minimo, Instant proximoInicio, List<Edicao> edicoes
 		// Edições encerradas antes da primeira coleta não têm o que mostrar.
 		for (YearMonth mes = atual; !vistos.isEmpty() && inicio(mes).plus(DURACAO).isAfter(vistos.getFirst().em());
 				mes = mes.minusMonths(1)) {
-			edicoes.add(edicao(mes, porConta, contas, donos));
+			edicoes.add(edicao(mes, porConta, contas, donos, minimo));
 		}
-		return new JogosDoCla(MINIMO, inicio(atual.plusMonths(1)), edicoes);
+		return new JogosDoCla(minimo, inicio(atual.plusMonths(1)), edicoes);
 	}
 
 	private static Edicao edicao(YearMonth mes, Map<String, List<Visto>> porConta, List<Conta> contas,
-			Map<String, Pessoa> donos) {
+			Map<String, Pessoa> donos, int minimo) {
 		Instant inicio = inicio(mes);
 		Instant fim = inicio.plus(DURACAO);
 		List<NaConta> linhas = new ArrayList<>();
@@ -85,7 +81,7 @@ public record JogosDoCla(int minimo, Instant proximoInicio, List<Edicao> edicoes
 		linhas.sort(Comparator.comparing(NaConta::pontos).thenComparing(NaConta::nome));
 		List<NaConta> exigidas = linhas.stream().filter(l -> !l.secundaria()).toList();
 		return new Edicao(mes, inicio, fim, linhas.stream().mapToLong(NaConta::pontos).sum(), exigidas.size(),
-				exigidas.stream().filter(l -> l.pontos() >= MINIMO).count(), linhas);
+				exigidas.stream().filter(l -> l.pontos() >= minimo).count(), linhas);
 	}
 
 	private static long pontos(YearMonth mes, List<Visto> vistos) {

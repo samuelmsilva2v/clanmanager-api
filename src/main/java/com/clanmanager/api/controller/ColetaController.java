@@ -26,7 +26,8 @@ public class ColetaController {
 	public SituacaoDaColetaResponse situacao() {
 		return new SituacaoDaColetaResponse(
 				repository.findFirstByOrderByInicioDesc().map(ColetaResponse::de).orElse(null),
-				repository.findFirstBySucessoTrueOrderByInicioDesc().map(Coleta::getFim).orElse(null));
+				repository.findFirstBySucessoTrueOrderByInicioDesc().map(Coleta::getFim).orElse(null),
+				repository.lacunas());
 	}
 
 	/** Botão "Atualizar agora". */

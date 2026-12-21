@@ -13,5 +13,9 @@ public interface GuerraRepository extends JpaRepository<Guerra, String> {
 
 	List<Guerra> findByNossaTrueOrderByFimDesc();
 
+	List<Guerra> findByNossaTrueAndFimGreaterThanEqualAndFimLessThan(Instant de, Instant ate);
+
+	Optional<Guerra> findFirstByNossaTrueAndEstadoOrderByFimDesc(String estado);
+
 	Optional<Guerra> findFirstByNossaTrueAndTemporadaIsNullOrderByInicioDesc();
 }

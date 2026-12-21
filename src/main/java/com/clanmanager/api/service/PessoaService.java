@@ -2,6 +2,7 @@ package com.clanmanager.api.service;
 
 import com.clanmanager.api.clash.ClashApiException;
 import com.clanmanager.api.clash.ClashClient;
+import com.clanmanager.api.domain.Alertas;
 import com.clanmanager.api.domain.Historico;
 import com.clanmanager.api.domain.Situacao;
 import com.clanmanager.api.dto.ContaResponse;
@@ -20,6 +21,7 @@ import com.clanmanager.api.repository.ObservacaoRepository;
 import com.clanmanager.api.repository.PessoaRepository;
 import com.clanmanager.api.repository.RaideRepository;
 import com.clanmanager.api.repository.RetratoRepository;
+import com.clanmanager.api.repository.SorteioParticipanteRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -49,12 +51,15 @@ public class PessoaService {
 	private final GuerraRepository guerras;
 	private final RaideRepository raides;
 	private final RetratoRepository retratos;
+	private final SorteioParticipanteRepository sorteados;
+	private final AlertasService alertas;
 	private final ClashClient clash;
 	private final Clock relogio;
 	private final String claTag;
 
 	public PessoaService(PessoaRepository pessoas, ContaRepository contas, ObservacaoRepository observacoes,
-			GuerraRepository guerras, RaideRepository raides, RetratoRepository retratos, ClashClient clash, Clock relogio,
+			GuerraRepository guerras, RaideRepository raides, RetratoRepository retratos,
+			SorteioParticipanteRepository sorteados, AlertasService alertas, ClashClient clash, Clock relogio,
 			@Value("${clanmanager.clash.cla}") String claTag) {
 		this.pessoas = pessoas;
 		this.contas = contas;
@@ -62,6 +67,8 @@ public class PessoaService {
 		this.guerras = guerras;
 		this.raides = raides;
 		this.retratos = retratos;
+		this.sorteados = sorteados;
+		this.alertas = alertas;
 		this.clash = clash;
 		this.relogio = relogio;
 		this.claTag = claTag;
@@ -73,10 +80,11 @@ public class PessoaService {
 				.sorted(Comparator.comparing(Conta::getCv).reversed().thenComparing(Conta::getNome)).toList();
 		Map<UUID, List<Conta>> porPessoa = todas.stream().filter(c -> c.getPessoaId() != null)
 				.collect(Collectors.groupingBy(Conta::getPessoaId));
+		Alertas atuais = alertas.atuais();
 		Collator ordem = Collator.getInstance(Locale.of("pt", "BR"));
 		return new MembrosResponse(
 				pessoas.findAll().stream().sorted(Comparator.comparing(Pessoa::getNome, ordem))
-						.map(p -> responder(p, porPessoa.getOrDefault(p.getId(), List.of()))).toList(),
+						.map(p -> responder(p, porPessoa.getOrDefault(p.getId(), List.of()), atuais)).toList(),
 				todas.stream().filter(c -> c.isNoCla() && c.getPessoaId() == null).map(ContaResponse::de).toList());
 	}
 
@@ -85,7 +93,7 @@ public class PessoaService {
 		Pessoa pessoa = buscar(id);
 		List<Conta> dela = contas.findByPessoaIdOrderByCvDescNomeAsc(id);
 		// shortcut: lê todas as guerras e raides guardadas a cada abertura; filtrar no banco se passar de alguns milhares.
-		return new FichaResponse(responder(pessoa, dela),
+		return new FichaResponse(responder(pessoa, dela, alertas.atuais()),
 				observacoes.findByPessoaIdOrderByCriadaEmDesc(id).stream().map(ObservacaoResponse::de).toList(),
 				Historico.de(dela, guerras.findByNossaTrueOrderByFimDesc(), raides.findByComMembrosTrueOrderByInicioDesc(),
 						retratos::findByContaTagOrderByColetadoEmAsc, relogio.getZone()));
@@ -94,7 +102,7 @@ public class PessoaService {
 	public PessoaResponse criar(PessoaRequest request) {
 		Pessoa pessoa = new Pessoa();
 		preencher(pessoa, request);
-		return responder(pessoas.save(pessoa), List.of());
+		return responder(pessoas.save(pessoa), List.of(), null);
 	}
 
 	public void editar(UUID id, PessoaRequest request) {
@@ -103,7 +111,9 @@ public class PessoaService {
 
 	/** Apaga os dados pessoais. As contas ficam, sem dono, com o histórico do jogo (chaves estrangeiras da V2). */
 	public void apagar(UUID id) {
-		pessoas.delete(buscar(id));
+		Pessoa pessoa = buscar(id);
+		sorteados.apagarDadosPessoais(id);
+		pessoas.delete(pessoa);
 	}
 
 	public void vincular(UUID id, String tagDigitada) {
@@ -170,10 +180,11 @@ public class PessoaService {
 		return conta;
 	}
 
-	private PessoaResponse responder(Pessoa pessoa, List<Conta> dela) {
+	private PessoaResponse responder(Pessoa pessoa, List<Conta> dela, Alertas atuais) {
 		List<Conta> noCla = dela.stream().filter(Conta::isNoCla).toList();
 		boolean saiu = noCla.isEmpty() && !dela.isEmpty();
-		LocalDate ausenteAte = pessoa.ausenteAte(LocalDate.now(relogio));
+		LocalDate hoje = LocalDate.now(relogio);
+		LocalDate ausenteAte = pessoa.ausenteAte(hoje);
 		Situacao situacao = saiu ? Situacao.EX_MEMBRO : ausenteAte != null ? Situacao.AUSENTE : Situacao.ATIVO;
 		return new PessoaResponse(pessoa.getId(), pessoa.getNome(), pessoa.getWhatsapp(), situacao, ausenteAte,
 				noCla.stream().map(Conta::getCargo).max(Comparator.comparing(MembrosService.CARGOS::indexOf)).orElse(null),
@@ -181,7 +192,7 @@ public class PessoaService {
 				saiu ? dela.stream().map(Conta::getSaiuEm).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null)
 						: null,
 				pessoa.getSaidaMotivo(), pessoa.getAceitaDeVolta(), pessoa.getContaPrincipal(),
-				dela.stream().map(ContaResponse::de).toList());
+				dela.stream().map(ContaResponse::de).toList(), atuais == null ? List.of() : atuais.de(pessoa, dela, hoje));
 	}
 
 	private static void preencher(Pessoa pessoa, PessoaRequest request) {

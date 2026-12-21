@@ -11,5 +11,5 @@ import java.util.UUID;
 /** "cargo" é o mais alto entre as contas no clã; "saiuEm" só vem para ex-membro. */
 public record PessoaResponse(UUID id, String nome, String whatsapp, Situacao situacao, LocalDate ausenteAte, String cargo,
 		Instant noClaDesde, Instant saiuEm, String saidaMotivo, AceitaDeVolta aceitaDeVolta, String contaPrincipal,
-		List<ContaResponse> contas) {
+		List<ContaResponse> contas, List<String> alertas) {
 }
